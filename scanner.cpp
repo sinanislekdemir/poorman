@@ -117,8 +117,7 @@ void Scanner::processDirectory(QString path) {
 		seen_paths.insert(root_path);
 	}
 
-	QDir dir(path);
-	QDirIterator it(dir, QDirIterator::Subdirectories);
+	QDirIterator it(path, QDir::AllEntries | QDir::Hidden | QDir::NoDotAndDotDot, QDirIterator::Subdirectories);
 	while (it.hasNext()) {
 		QString filename = it.next();
 		QFileInfo info(filename);

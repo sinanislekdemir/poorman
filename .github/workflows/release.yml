@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Version to embed (e.g. 1.2.3)."
+        description: "Version to embed (e.g. 1.2.4)."
         required: true
         default: ""
 
