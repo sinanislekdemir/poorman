@@ -125,6 +125,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
 
 	connect(ui->actionAdd_path, &QAction::triggered, this, &MainWindow::AddPath);
 	connect(ui->addPathNoThumb, &QAction::triggered, this, &MainWindow::AddPathFast);
+	connect(ui->actionUpdate_catalog, &QAction::triggered, this, &MainWindow::UpdateCatalogFromSource);
 	connect(ui->actionSave_catalog_file, &QAction::triggered, this, &MainWindow::SaveAs);
 	connect(ui->actionOpen_catalog_file, &QAction::triggered, this, &MainWindow::OpenDB);
 	connect(ui->actionQuit, &QAction::triggered, this, &MainWindow::Quit);
@@ -197,11 +198,13 @@ void MainWindow::setupToolBar() {
 	toolBar->addSeparator();
 	toolBar->addAction(ui->actionAdd_path);
 	toolBar->addAction(ui->addPathNoThumb);
+	toolBar->addAction(ui->actionUpdate_catalog);
 	toolBar->addAction(ui->actionOpen_catalog_file);
 	toolBar->addAction(ui->actionSave_catalog_file);
 	toolBar->addSeparator();
 
-	for (QAction *action : {ui->actionAdd_path, ui->addPathNoThumb, ui->actionOpen_catalog_file, ui->actionSave_catalog_file}) {
+	for (QAction *action : {ui->actionAdd_path, ui->addPathNoThumb, ui->actionUpdate_catalog, ui->actionOpen_catalog_file,
+				ui->actionSave_catalog_file}) {
 		if (QToolButton *button = qobject_cast<QToolButton *>(toolBar->widgetForAction(action))) {
 			button->setToolButtonStyle(Qt::ToolButtonIconOnly);
 		}
@@ -308,6 +311,7 @@ void MainWindow::setupPreviewDock() {
 void MainWindow::setupIcons() {
 	ui->actionAdd_path->setIcon(Theme::icon("folder-add"));
 	ui->addPathNoThumb->setIcon(Theme::icon("flash"));
+	ui->actionUpdate_catalog->setIcon(Theme::icon("view-refresh"));
 	ui->actionOpen_catalog_file->setIcon(Theme::icon("folder-open"));
 	ui->actionSave_catalog_file->setIcon(Theme::icon("document-save"));
 	ui->actionQuit->setIcon(Theme::icon("application-exit"));
@@ -445,82 +449,44 @@ void MainWindow::catalogContextMenuRequested(QPoint pos) {
 		return;
 	}
 	QMenu menu(this);
-	QAction *rescanPath = menu.addAction(tr("Re-scan catalog for new files"));
-	QAction *removeGone = menu.addAction(tr("Re-scan catalog for deleted files"));
+	QAction *updateCatalog = menu.addAction(Theme::icon("view-refresh"), tr("Update catalog from source"));
 	QAction *chosen = menu.exec(catalogList->mapToGlobal(pos));
 	if (!chosen) {
 		return;
 	}
-	if (chosen == rescanPath) {
-		rescanCatalog();
-	} else if (chosen == removeGone) {
-		deleteCatalog();
+	if (chosen == updateCatalog) {
+		UpdateCatalogFromSource();
 	}
 }
 
-void MainWindow::rescanCatalog() {
+void MainWindow::UpdateCatalogFromSource() {
 	if (this->scanner->running()) {
-		QMessageBox::warning(this, tr("Scan"), tr("There is an active scanner running"));
+		QMessageBox::warning(this, tr("Update catalog"), tr("There is an active scanner running"));
 		return;
 	}
-	QString selected = catalogList->currentText();
-	QString path = "";
-
-	QSqlQuery catalogs = db->fetchCatalogs();
-	while (catalogs.next()) {
-		if (catalogs.value("name").toString() == selected) {
-			path = catalogs.value("original_path").toString();
-			QDir dir(path);
-			if (!dir.exists()) {
-				QMessageBox::warning(this, tr("Scan"), tr("Catalog path is not reachable") + "\n" + path);
-				return;
-			}
-			ui->statusbar->showMessage(tr("Scanning: ") + path);
-			this->scanner->setPath(path);
-			this->scanner->setCatalogId(catalogs.value("ids").toInt());
-			this->scanner->start();
-		}
+	if (catalogList->currentIndex() < 0) {
+		return;
 	}
-};
-
-void MainWindow::deleteCatalog() {
-	QString selected = catalogList->currentText();
-	QString path = "";
-	QVector<int> ids;
-	int catalog_id = -1;
-	QSqlQuery catalogs = db->fetchCatalogs();
-	while (catalogs.next()) {
-		if (catalogs.value("name").toString() == selected) {
-			path = catalogs.value("original_path").toString();
-			QDir dir(path);
-			if (!dir.exists()) {
-				QMessageBox::warning(this, tr("Scan"), tr("Catalog path is not reachable") + "\n" + path);
-				return;
-			}
-			catalog_id = catalogs.value("ids").toInt();
-			QSqlQuery files = db->allFiles(catalog_id);
-			while (files.next()) {
-				QString full_path = files.value("full_path").toString();
-				QFile fpath(full_path);
-				ui->statusbar->showMessage(tr("Check: ") + full_path);
-				QApplication::processEvents();
-				if (!fpath.exists()) {
-					ui->statusbar->showMessage(tr("Gone: ") + full_path);
-					ids.append(files.value("ids").toInt());
-				}
-			}
-		}
+	const int catalog_id = catalogList->currentData(Qt::UserRole).toInt();
+	Catalog catalog = db->getCatalog(catalog_id);
+	if (catalog.id == -1) {
+		QMessageBox::warning(this, tr("Update catalog"), tr("The selected catalog was not found"));
+		return;
 	}
-	if (catalog_id != -1) {
-		if (ids.length() > 0) {
-			ui->statusbar->showMessage(tr("Deleting old entries:") + QString::number(ids.length()));
-			db->deleteFiles(catalog_id, ids);
-			refresh();
-		} else {
-			ui->statusbar->showMessage(tr("No deleted files found"));
-		}
+	QDir dir(catalog.original_path);
+	if (catalog.original_path.isEmpty() || !dir.exists()) {
+		QMessageBox::warning(this, tr("Update catalog"),
+				     tr("The original source path is not reachable:\n%1").arg(QDir::toNativeSeparators(catalog.original_path)));
+		return;
 	}
-};
+	ui->statusbar->showMessage(tr("Updating \"%1\" from %2").arg(catalog.name, QDir::toNativeSeparators(catalog.original_path)));
+	this->scanner->setPath(catalog.original_path);
+	this->scanner->setCatalogId(catalog.id);
+	this->scanner->setCatalogName(catalog.name);
+	this->scanner->withThumbs(true);
+	this->scanner->setSyncMode(true);
+	this->scanner->start();
+}
 
 void MainWindow::ShowAbout() {
 	About about(this);
@@ -876,6 +842,7 @@ void MainWindow::AddPath() {
 		this->scanner->setCatalogId(-1);
 		this->scanner->setCatalogName(catalog_name);
 		this->scanner->withThumbs(true);
+		this->scanner->setSyncMode(false);
 		this->scanner->start();
 	} else {
 		ui->statusbar->showMessage("Cancelled");
@@ -902,6 +869,7 @@ void MainWindow::AddPathFast() {
 		this->scanner->setCatalogId(-1);
 		this->scanner->setCatalogName(catalog_name);
 		this->scanner->withThumbs(false);
+		this->scanner->setSyncMode(false);
 		this->scanner->start();
 	} else {
 		ui->statusbar->showMessage("Cancelled");
@@ -947,6 +915,11 @@ void MainWindow::updateScanState(bool running) {
 			thumbStatusLabel->setText(tr("Thumbnails: idle"));
 		}
 		ui->statusbar->showMessage(tr("Scanning…"));
+	} else if (scanner && scanner->syncMode() && scanner->lastScanCompleted()) {
+		ui->statusbar->showMessage(tr("Catalog updated from source: %1 added, %2 updated, %3 removed")
+					       .arg(scanner->lastAdded())
+					       .arg(scanner->lastUpdated())
+					       .arg(scanner->lastRemoved()));
 	} else {
 		ui->statusbar->showMessage(tr("Ready"));
 	}

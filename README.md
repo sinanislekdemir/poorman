@@ -10,7 +10,7 @@ There are probably some parts that I totally messed up and the code might need s
 
 ## Download
 
-I publish AppImage, DEB, RPM and Windows (win64) builds for every release here: https://github.com/sinanislekdemir/poorman/releases/tag/v1.2.2
+I publish AppImage, DEB, RPM and Windows (win64) builds for every release here: https://github.com/sinanislekdemir/poorman/releases/tag/v1.2.3
 
 <img width="1144" height="671" alt="image" src="https://github.com/user-attachments/assets/54b91a25-cbf6-4ffc-9efc-b8517fab60fb" />
 
@@ -34,8 +34,8 @@ Run the automated packaging script:
 ```
 
 This will create both:
-- **AppImage**: `PoorMansCatalog-1.2.2-x86_64.AppImage`
-- **DEB package**: `poormanscatalog_1.2.2_amd64.deb`
+- **AppImage**: `PoorMansCatalog-1.2.3-x86_64.AppImage`
+- **DEB package**: `poormanscatalog_1.2.3_amd64.deb`
 
 > **Important:** An AppImage inherits the glibc of the machine it is built on.
 > Build it on the *oldest still-supported Ubuntu LTS* (currently 20.04) so it
@@ -49,7 +49,7 @@ container so the result only depends on an old glibc:
 
 ```bash
 podman run --rm -v "$PWD:/work:Z" -w /work \
-  -e INSTALL_DEPS=1 -e VERSION=1.2.2 \
+  -e INSTALL_DEPS=1 -e VERSION=1.2.3 \
   ubuntu:20.04 bash scripts/build-appimage.sh
 ```
 
@@ -102,15 +102,15 @@ Windows builds are produced by CI (`.github/workflows/release.yml`) on
 
 **AppImage:**
 ```bash
-chmod +x PoorMansCatalog-1.2.2-x86_64.AppImage
-./PoorMansCatalog-1.2.2-x86_64.AppImage
+chmod +x PoorMansCatalog-1.2.3-x86_64.AppImage
+./PoorMansCatalog-1.2.3-x86_64.AppImage
 ```
 
 **DEB:**
 ```bash
-sudo dpkg -i poormanscatalog_1.2.2_amd64.deb
+sudo dpkg -i poormanscatalog_1.2.3_amd64.deb
 sudo apt install -f  # Fix dependencies if needed
 ```
 
-**Windows:** download `PoorMansCatalog-1.2.2-win64.zip`, unzip, run
+**Windows:** download `PoorMansCatalog-1.2.3-win64.zip`, unzip, run
 `PoorMansCatalog.exe`.

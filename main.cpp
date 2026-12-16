@@ -13,7 +13,7 @@ int main(int argc, char *argv[]) {
 	QApplication a(argc, argv);
 	QApplication::setOrganizationName("PoorMansCatalog");
 	QApplication::setApplicationName("PoorMansCatalog");
-	QApplication::setApplicationVersion("1.2.2");
+	QApplication::setApplicationVersion("1.2.3");
 	QApplication::setWindowIcon(QIcon(":/additional/icon.png"));
 	QApplication::setStyle("Fusion");
 

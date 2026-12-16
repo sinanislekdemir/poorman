@@ -25,6 +25,8 @@ DBManager::DBManager(QString &dbpath, QString connection_name) {
 		m_db = QSqlDatabase::database(connection_name);
 	} else {
 		m_db = QSqlDatabase::addDatabase("QSQLITE", connection_name);
+	}
+	if (!m_db.isOpen()) {
 		m_db.setDatabaseName(db_path);
 		if (!m_db.open()) {
 			qDebug() << "Unable to open database " + db_path;
@@ -33,9 +35,9 @@ DBManager::DBManager(QString &dbpath, QString connection_name) {
 			query.exec("PRAGMA journal_mode=WAL");
 			query.exec("PRAGMA synchronous=NORMAL");
 		}
-		createTables();
-		migrateNames();
 	}
+	createTables();
+	migrateNames();
 }
 
 /**
@@ -124,9 +126,29 @@ QSqlQuery DBManager::allFiles(int cat_id) {
 	return query;
 }
 
+Catalog DBManager::getCatalog(int catalog_id) {
+	QSqlQuery query(m_db);
+	query.prepare("SELECT ids, name, original_path, tags FROM catalog WHERE ids = (:ids)");
+	query.bindValue(":ids", catalog_id);
+	if (query.exec() && query.next()) {
+		return Catalog{query.value("ids").toInt(), query.value("name").toString(), query.value("original_path").toString(),
+			       query.value("tags").toString()};
+	}
+	return Catalog{-1, QString(), QString(), QString()};
+}
+
 QSqlQuery DBManager::fetchCatalogs() {
 	QSqlQuery query(m_db);
 	query.prepare("SELECT * FROM catalog ORDER BY name");
+	query.exec();
+	return query;
+}
+
+QSqlQuery DBManager::fetchCatalogEntries(int cat_id) {
+	QSqlQuery query(m_db);
+	query.prepare("SELECT ids, directory, full_path, name, filesize, is_directory, catalog_id, parent_id "
+		      "FROM direntry WHERE catalog_id = (:catalog_id)");
+	query.bindValue(":catalog_id", cat_id);
 	query.exec();
 	return query;
 }
@@ -280,20 +302,49 @@ bool DBManager::deleteFiles(int cat_id, QVector<int> files) {
 	if (files.isEmpty()) {
 		return true;
 	}
-	QStringList placeholders;
-	for (int i = 0; i < files.size(); i++) {
-		placeholders.append("?");
+	const int chunk_size = 500;
+	m_db.transaction();
+	for (int offset = 0; offset < files.size(); offset += chunk_size) {
+		const int count = qMin(chunk_size, files.size() - offset);
+		QStringList placeholders;
+		for (int i = 0; i < count; i++) {
+			placeholders.append("?");
+		}
+		QString queryStr = QString("DELETE FROM direntry WHERE catalog_id = ? AND ids IN (%1)").arg(placeholders.join(", "));
+		QSqlQuery query(m_db);
+		query.prepare(queryStr);
+		query.addBindValue(cat_id);
+		for (int i = 0; i < count; i++) {
+			query.addBindValue(files.at(offset + i));
+		}
+		if (!query.exec()) {
+			qDebug() << query.executedQuery();
+			qDebug() << query.lastError();
+			m_db.rollback();
+			return false;
+		}
 	}
-	QString queryStr = QString("DELETE FROM direntry WHERE catalog_id = ? AND ids IN (%1)").arg(placeholders.join(", "));
+	m_db.commit();
+	return true;
+}
+
+bool DBManager::updateDirEntry(int entry_id, QString name, QString directory, int64_t filesize, bool is_directory,
+			       bool clear_thumbnail) {
 	QSqlQuery query(m_db);
-	query.prepare(queryStr);
-	query.addBindValue(cat_id);
-	for (int id : files) {
-		query.addBindValue(id);
+	QString sql = "UPDATE direntry SET name = :name, directory = :directory, filesize = :filesize, is_directory = :is_directory";
+	if (clear_thumbnail) {
+		sql += ", thumbnail64 = NULL";
 	}
+	sql += " WHERE ids = :ids";
+	query.prepare(sql);
+	query.bindValue(":name", name);
+	query.bindValue(":directory", directory);
+	QVariant qfilesize((long long)filesize);
+	query.bindValue(":filesize", qfilesize);
+	query.bindValue(":is_directory", (is_directory ? 1 : 0));
+	query.bindValue(":ids", entry_id);
 	if (!query.exec()) {
-		qDebug() << query.executedQuery();
-		qDebug() << query.lastError();
+		qDebug() << "Failed to update direntry" << entry_id << query.lastError();
 		return false;
 	}
 	return true;

@@ -17,6 +17,12 @@ class Scanner : public QThread {
 	void setCatalogName(QString cname);
 	void setCatalogId(int id);
 	void setThumbnailQueue(ThumbnailQueue *queue);
+	void setSyncMode(bool state);
+	bool syncMode() const;
+	bool lastScanCompleted() const;
+	int lastAdded() const;
+	int lastUpdated() const;
+	int lastRemoved() const;
 
       signals:
 	void setProgressFilename(QString);
@@ -28,6 +34,7 @@ class Scanner : public QThread {
 
       private:
 	bool with_thumbs;
+	bool sync_mode;
 	QObject *parent;
 	bool f_running;
 	QString scan_path;
@@ -35,6 +42,10 @@ class Scanner : public QThread {
 	QString catalog_name;
 	QLabel *progress_label;
 	int catalog_id;
+	int added_count;
+	int updated_count;
+	int removed_count;
+	bool scan_completed;
 	ThumbnailQueue *thumb_queue;
 	void run();
 	void processDirectory(QString path);

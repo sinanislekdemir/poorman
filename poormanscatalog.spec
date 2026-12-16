@@ -1,5 +1,5 @@
 Name:           poormanscatalog
-Version:        1.2.2
+Version:        1.2.3
 Release:        1%{?dist}
 Summary:        Disk and path catalog creator
 
@@ -50,6 +50,11 @@ desktop-file-validate %{buildroot}%{_datadir}/applications/poormanscatalog.deskt
 %{_datadir}/icons/hicolor/256x256/apps/PoorMansCatalog.png
 
 %changelog
+* Wed Dec 16 2026 Sinan Islekdemir <sinan@islekdemir.com> - 1.2.3-1
+- Added Update catalog from source to sync added, changed and removed files
+- Preserve unchanged entries and thumbnails while refreshing changed files
+- Fixed scanner database connection reuse and chunked stale entry deletion
+
 * Wed Sep 30 2026 Sinan Islekdemir <sinan@islekdemir.com> - 1.2.2-1
 - Modernized UI/UX: Monokai light/dark themes with proper palettes
 - Dockable preview panel replaces the floating popup

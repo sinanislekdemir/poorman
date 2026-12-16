@@ -259,6 +259,8 @@
     <addaction name="actionAdd_path"/>
     <addaction name="addPathNoThumb"/>
     <addaction name="separator"/>
+    <addaction name="actionUpdate_catalog"/>
+    <addaction name="separator"/>
     <addaction name="actionQuit"/>
    </widget>
    <widget class="QMenu" name="menuView">
@@ -355,6 +357,17 @@
    </property>
    <property name="shortcut">
     <string>Ctrl+Shift+N</string>
+   </property>
+  </action>
+  <action name="actionUpdate_catalog">
+   <property name="text">
+    <string>Update catalog from source</string>
+   </property>
+   <property name="toolTip">
+    <string>Rescan the selected catalog's original path and sync added, changed and removed files</string>
+   </property>
+   <property name="shortcut">
+    <string>Ctrl+U</string>
    </property>
   </action>
   <action name="actionToggle_theme">

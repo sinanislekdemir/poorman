@@ -60,8 +60,7 @@ class MainWindow : public QMainWindow {
 	void ShowSearchHelp();
 	void createPathEntry(QString string);
 	void catalogContextMenuRequested(QPoint);
-	void rescanCatalog();
-	void deleteCatalog();
+	void UpdateCatalogFromSource();
 	void updateThumbnailQueueStatus(int size);
 	void updateScanState(bool running);
 	void showScanError(QString message);

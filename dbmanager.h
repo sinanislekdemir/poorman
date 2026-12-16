@@ -6,6 +6,7 @@
 #define DBMANAGER_H
 
 #include <QSqlDatabase>
+#include <QSqlQuery>
 
 struct Catalog {
     int id;
@@ -37,11 +38,16 @@ class DBManager {
     int createDirEntry(DirEntry &dir_entry);
     int createCatalog(QString name, QString original_path, QString tags);
     int createCatalog(Catalog &catalog);
+    // Update stuff
+    bool updateDirEntry(int entry_id, QString name, QString directory, int64_t filesize, bool is_directory,
+			bool clear_thumbnail);
     // Find stuff
     int findParent(int catalog_id, QString full_path);
     bool dirEntryExists(QString full_path);
     void connect();
+    Catalog getCatalog(int catalog_id);
     QSqlQuery fetchCatalogs();
+    QSqlQuery fetchCatalogEntries(int cat_id);
     QSqlQuery fetchDirectoryTree(int cat_id, int parent_id);
     QSqlQuery fetchFiles(int parent_id);
     QSqlQuery fetchFiles(int parent_id, int catalog_id);
